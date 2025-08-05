@@ -129,7 +129,7 @@ To remove the toplevel signal handler, (setf (signal-handler signo) nil) ."
       (when (gethash th *listener-threads*)
         (bt:interrupt-thread th #'invoke-handlers signo)))))
 
-(defun invoke-handlers (signo)
+(defun invoke-handlers% (signo)
   "Handler-invoking procedure per thread"
   (progn
     (dolist (handlers/layer *signal-handler-hierarchy*)
@@ -147,6 +147,15 @@ To remove the toplevel signal handler, (setf (signal-handler signo) nil) ."
         (error 'unix-signal :signo signo)
       (ignore ()
         :report "ignore this unix signal."))))
+
+(defun invoke-handlers (signo)
+  "Handler-invoking procedure per thread.
+
+Signal handlers may invoke the CONTINUE restart to prevent
+signals from bubbling up to toplevel handlers."
+  (restart-case (invoke-handlers% signo)
+    (continue ()
+      :report "Stop invoking signal handlers")))
 
 (defun %enable-signal-handler (signo)
   (check-type signo integer)
